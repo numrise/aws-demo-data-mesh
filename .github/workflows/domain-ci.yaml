@@ -1,0 +1,48 @@
+name: domain-ci
+on:
+  pull_request:
+    paths: ["domains/**", "consumers/**"]
+
+jobs:
+  changed:
+    runs-on: ubuntu-latest
+    outputs:
+      domains: ${{ steps.list.outputs.domains }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: list
+        name: Domains touched by this pull request
+        run: |
+          domains=$(git diff --name-only origin/${{ github.base_ref }}...HEAD \
+            | awk -F/ '$1=="domains"{print $2}' | sort -u | jq -R . | jq -sc .)
+          echo "domains=$domains" >> "$GITHUB_OUTPUT"
+          echo "Touched: $domains"
+
+  build:
+    needs: changed
+    if: needs.changed.outputs.domains != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        domain: ${{ fromJson(needs.changed.outputs.domains) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.12.2"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Terraform fmt and validate
+        run: |
+          terraform fmt -check -recursive domains/${{ matrix.domain }}
+          terraform -chdir=domains/${{ matrix.domain }}/terraform init -backend=false -input=false
+          terraform -chdir=domains/${{ matrix.domain }}/terraform validate
+
+      - name: Jobs compile
+        run: |
+          pip install -r requirements.txt
+          python -m compileall -q domains/${{ matrix.domain }}/jobs

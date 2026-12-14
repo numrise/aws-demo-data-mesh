@@ -1,0 +1,14 @@
+apiVersion: datamesh.example.com/v1
+kind: DataProduct
+metadata:
+  name: campaigns
+  domain: marketing
+  owner: marketing@example.com
+spec:
+  description: "Campaign exports"
+  outputPorts:
+    - name: campaigns-curated
+      type: s3
+      location: s3://marketing-campaign-exports/exports/
+      format: csv
+  classifications: [internal]

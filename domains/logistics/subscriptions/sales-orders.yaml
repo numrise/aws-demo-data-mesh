@@ -1,0 +1,12 @@
+# Logistics asks for read access to sales/orders from its own folder.
+# Sales does not have to change anything: its next apply grants the roles.
+apiVersion: datamesh.example.com/v1
+kind: Subscription
+metadata:
+  consumer: logistics
+  owner: logistics-data-team@example.com
+spec:
+  dataProduct: sales/orders
+  outputPort: orders-curated
+  principals: [logistics-data-producer, logistics-analyst]
+  purpose: "Create one shipment per paid order and measure delivery times"

@@ -1,0 +1,40 @@
+name: platform-ci
+on:
+  pull_request:
+    paths: ["platform/**"]
+  push:
+    branches: [main]
+    paths: ["platform/**"]
+
+jobs:
+  module:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.12.2"
+          terraform_wrapper: false
+
+      - name: Terraform fmt
+        run: terraform fmt -check -recursive platform
+
+      - name: Validate stacks
+        run: |
+          for d in platform/bootstrap platform/catalog platform/modules/data-product-bucket; do
+            terraform -chdir=$d init -backend=false -input=false
+            terraform -chdir=$d validate
+          done
+
+      - name: Module unit tests (mocked AWS)
+        run: terraform -chdir=platform/modules/data-product-bucket test
+
+  sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m compileall -q platform/sdk

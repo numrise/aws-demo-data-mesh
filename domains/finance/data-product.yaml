@@ -1,0 +1,23 @@
+apiVersion: datamesh.example.com/v1
+kind: DataProduct
+metadata:
+  name: revenue
+  domain: finance
+  owner: finance-data-team@example.com
+spec:
+  description: "Daily revenue net of shipping costs absorbed by free shipping offers"
+  outputPorts:
+    - name: revenue-curated
+      type: s3
+      location: s3://dev-finance-revenue-dp/curated/daily_revenue/
+      format: parquet
+      partitionBy: [revenue_date]
+      contract: contracts/revenue-v1.yaml
+  slo:
+    freshness: "24h"
+    availability: "99.5%"
+  classifications: [confidential]
+  access:
+    # Confidential: each consumer must be approved by finance.
+    mode: approval-required
+    approvedConsumers: [cross-domain-analytics]

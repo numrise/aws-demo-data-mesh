@@ -1,0 +1,22 @@
+apiVersion: datamesh.example.com/v1
+kind: DataProduct
+metadata:
+  name: orders
+  domain: sales
+  owner: sales-data-team@example.com
+spec:
+  description: "Customer orders: cleaned, pseudonymized, one row per order"
+  outputPorts:
+    - name: orders-curated
+      type: s3
+      location: s3://dev-sales-orders-dp/curated/orders/
+      format: parquet
+      partitionBy: [order_date]
+      contract: contracts/orders-v1.yaml
+  slo:
+    freshness: "1h"
+    availability: "99.9%"
+  classifications: [pii-pseudonymized, internal]
+  access:
+    # Any team may subscribe; the subscription itself is reviewed in CI.
+    mode: self-service

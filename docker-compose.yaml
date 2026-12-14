@@ -1,0 +1,18 @@
+# Local AWS emulation: no AWS account, no cost.
+# Community edition covers S3, IAM, STS and KMS. Glue, Athena and S3 Access
+# Points need LocalStack Pro: set LOCALSTACK_AUTH_TOKEN and use
+# PLATFORM_PROFILE=localstack-pro (see README).
+services:
+  localstack:
+    image: localstack/localstack:${LOCALSTACK_IMAGE_TAG:-3.8}
+    ports: ["4566:4566"]
+    environment:
+      - SERVICES=s3,s3control,glue,athena,iam,sts,kms
+      - DEBUG=0
+      - LOCALSTACK_AUTH_TOKEN=${LOCALSTACK_AUTH_TOKEN:-}
+    volumes:
+      - "./.localstack:/var/lib/localstack"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      retries: 20

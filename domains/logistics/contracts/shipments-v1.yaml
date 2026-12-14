@@ -1,0 +1,66 @@
+dataContractSpecification: 1.1.0
+id: logistics-shipments-v1
+info:
+  title: Shipments
+  version: 1.0.0
+  owner: logistics-data-team@example.com
+  description: One row per shipped order, partitioned by ship date.
+  contact:
+    email: logistics-data-team@example.com
+
+servers:
+  dev:
+    type: s3
+    location: s3://dev-logistics-shipments-dp/curated/shipments/
+    format: parquet
+
+terms:
+  usage: "Internal analytics only."
+  limitations: "Delivered orders only; in-transit shipments appear once delivered."
+
+models:
+  shipments:
+    type: table
+    description: One row per delivered shipment.
+    fields:
+      shipment_id:
+        type: string
+        description: Business key of the shipment.
+        required: true
+        unique: true
+        primaryKey: true
+      order_id:
+        type: string
+        description: Order shipped, from the sales/orders data product.
+        required: true
+        references: sales-orders-v1.orders.order_id
+      carrier:
+        type: string
+        description: Carrier that delivered the parcel.
+        required: true
+        enum: [colissimo, chronopost, dhl, ups]
+      ship_date:
+        type: date
+        description: Day the parcel left the warehouse (partition key).
+        required: true
+      delivery_days:
+        type: integer
+        description: Days between shipping and delivery.
+        required: true
+        minimum: 0
+      shipping_fee:
+        type: decimal
+        precision: 10
+        scale: 2
+        description: Shipping fee charged to the customer in EUR (0 when free shipping applied).
+        required: true
+        minimum: 0
+      free_shipping:
+        type: boolean
+        description: True when the free shipping offer applied.
+        required: true
+
+servicelevels:
+  freshness:
+    threshold: 24h
+    timestampField: shipments.ship_date

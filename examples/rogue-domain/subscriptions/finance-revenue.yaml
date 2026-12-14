@@ -1,0 +1,10 @@
+apiVersion: datamesh.example.com/v1
+kind: Subscription
+metadata:
+  consumer: marketing
+  owner: marketing@example.com
+spec:
+  dataProduct: finance/revenue
+  outputPort: revenue-curated
+  principals: [finance-analyst]
+  purpose: ""

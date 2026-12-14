@@ -1,0 +1,62 @@
+dataContractSpecification: 1.1.0
+id: finance-revenue-v1
+info:
+  title: Daily revenue
+  version: 1.0.0
+  owner: finance-data-team@example.com
+  description: Daily revenue, shipping fees and shipping costs absorbed by the company.
+  contact:
+    email: finance-data-team@example.com
+
+servers:
+  dev:
+    type: s3
+    location: s3://dev-finance-revenue-dp/curated/daily_revenue/
+    format: parquet
+
+terms:
+  usage: "Approved consumers only (see access.approvedConsumers). Confidential until quarterly results are published."
+
+models:
+  daily_revenue:
+    type: table
+    description: One row per day.
+    fields:
+      revenue_date:
+        type: date
+        description: Order day (partition key).
+        required: true
+        unique: true
+      order_count:
+        type: integer
+        description: Orders placed that day, returns excluded.
+        required: true
+        minimum: 0
+      gross_revenue:
+        type: decimal
+        precision: 18
+        scale: 2
+        description: Sum of order totals in EUR, returns excluded.
+        required: true
+        classification: confidential
+      shipping_fees_collected:
+        type: decimal
+        precision: 18
+        scale: 2
+        description: Shipping fees paid by customers in EUR.
+        required: true
+        classification: confidential
+      shipping_cost_absorbed:
+        type: decimal
+        precision: 18
+        scale: 2
+        description: Shipping cost paid by the company on free shipping orders, in EUR.
+        required: true
+        classification: confidential
+      net_revenue:
+        type: decimal
+        precision: 18
+        scale: 2
+        description: gross_revenue + shipping_fees_collected - shipping_cost_absorbed.
+        required: true
+        classification: confidential

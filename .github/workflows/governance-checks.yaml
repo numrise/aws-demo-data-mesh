@@ -1,0 +1,56 @@
+# Federated governance: the same rules for every domain, run on every pull
+# request. A red check blocks the merge (make it a required status check).
+name: governance-checks
+on:
+  pull_request:
+    paths: ["domains/**", "consumers/**", "governance/**"]
+
+env:
+  CONFTEST_VERSION: "0.71.1"
+
+jobs:
+  policies:
+    runs-on: ubuntu-latest
+    services:
+      localstack:
+        image: localstack/localstack:3.8
+        ports: ["4566:4566"]
+        env:
+          SERVICES: s3,iam,sts,kms
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.12.2"
+          terraform_wrapper: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: |
+          pip install -r requirements.txt
+          curl -sL "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" \
+            | sudo tar xz -C /usr/local/bin conftest
+
+      - name: Policy unit tests
+        run: make policy-test
+
+      - name: Data contracts follow the contract schema
+        run: make contracts PYTHON=python
+
+      - name: Descriptors, contracts and subscriptions are consistent
+        run: make products
+
+      - name: Bootstrap LocalStack (state bucket, IAM roles)
+        run: make bootstrap
+
+      - name: Terraform plan of every domain + OPA/Conftest
+        run: make plans
+
+      - name: Upload plans
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-plans
+          path: .build/plan-*.json

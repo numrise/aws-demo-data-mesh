@@ -1,0 +1,9 @@
+# Domain ownership, enforced by GitHub: a change to a folder needs approval
+# from the team that owns it.
+/platform/                          @example-org/platform-team
+/governance/                        @example-org/governance-guild
+/domains/sales/                     @example-org/sales-data-team
+/domains/logistics/                 @example-org/logistics-data-team
+/domains/finance/                   @example-org/finance-data-team
+/consumers/cross-domain-analytics/  @example-org/analytics-team
+/.github/                           @example-org/platform-team

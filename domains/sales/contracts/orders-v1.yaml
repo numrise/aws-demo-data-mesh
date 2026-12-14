@@ -1,0 +1,62 @@
+# Data Contract Specification (https://datacontract.com), checked against
+# governance/standards/data-contract-schema.json.
+dataContractSpecification: 1.1.0
+id: sales-orders-v1
+info:
+  title: Orders
+  version: 1.0.0
+  owner: sales-data-team@example.com
+  description: Customer orders, one row per order, partitioned by order date.
+  contact:
+    email: sales-data-team@example.com
+
+servers:
+  dev:
+    type: s3
+    location: s3://dev-sales-orders-dp/curated/orders/
+    format: parquet
+
+terms:
+  usage: "Internal analytics only. No redistribution outside the company."
+  limitations: "customer_id is pseudonymized (salted SHA-256): do not try to re-identify customers."
+
+models:
+  orders:
+    type: table
+    description: One row per customer order.
+    fields:
+      order_id:
+        type: string
+        description: Business key of the order.
+        required: true
+        unique: true
+        primaryKey: true
+      customer_id:
+        type: string
+        description: Pseudonymized customer identifier.
+        required: true
+        pii: true
+        classification: pii-pseudonymized
+      order_date:
+        type: date
+        description: Day the order was placed (partition key).
+        required: true
+      total_amount:
+        type: decimal
+        precision: 18
+        scale: 2
+        description: Order total in EUR, VAT included, shipping excluded.
+        required: true
+        minimum: 0
+      status:
+        type: string
+        description: Order lifecycle status.
+        required: true
+        enum: [pending, paid, shipped, returned]
+
+servicelevels:
+  freshness:
+    threshold: 1h
+    timestampField: orders.order_date
+  availability:
+    percentage: 99.9%

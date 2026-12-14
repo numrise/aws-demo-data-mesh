@@ -1,0 +1,10 @@
+apiVersion: datamesh.example.com/v1
+kind: Subscription
+metadata:
+  consumer: finance
+  owner: finance-data-team@example.com
+spec:
+  dataProduct: logistics/shipments
+  outputPort: shipments-curated
+  principals: [finance-data-producer]
+  purpose: "Cost of shipping absorbed by free shipping offers"

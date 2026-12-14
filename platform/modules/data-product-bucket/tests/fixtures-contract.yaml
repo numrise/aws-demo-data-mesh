@@ -1,0 +1,13 @@
+dataContractSpecification: 1.1.0
+id: demo-widgets-v1
+info:
+  title: Widgets
+  version: 1.0.0
+  owner: demo-team@example.com
+models:
+  widgets:
+    type: table
+    fields:
+      widget_id: { type: string, required: true }
+      price: { type: decimal, precision: 10, scale: 2 }
+      made_on: { type: date }

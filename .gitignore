@@ -1,0 +1,12 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+tfplan
+*.tfplan
+plan*.json
+.localstack/
+.venv/
+__pycache__/
+*.pyc
+.build/

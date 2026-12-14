@@ -1,0 +1,21 @@
+apiVersion: datamesh.example.com/v1
+kind: DataProduct
+metadata:
+  name: shipments
+  domain: logistics
+  owner: logistics-data-team@example.com
+spec:
+  description: "Shipments of customer orders, with carrier, delivery time and shipping fee"
+  outputPorts:
+    - name: shipments-curated
+      type: s3
+      location: s3://dev-logistics-shipments-dp/curated/shipments/
+      format: parquet
+      partitionBy: [ship_date]
+      contract: contracts/shipments-v1.yaml
+  slo:
+    freshness: "24h"
+    availability: "99.5%"
+  classifications: [internal]
+  access:
+    mode: self-service
