@@ -7,7 +7,6 @@ data "aws_region" "current" {}
 data "aws_partition" "current" {}
 
 locals {
-  bucket_name = "${var.environment}-${var.domain}-${var.data_product}-dp"
   product_ref = "${var.domain}/${var.data_product}"
   account_id  = data.aws_caller_identity.current.account_id
   partition   = data.aws_partition.current.partition
@@ -16,7 +15,21 @@ locals {
   features = {
     access_points = var.platform_profile != "localstack"
     catalog       = var.platform_profile != "localstack"
+    # Real AWS only: S3 bucket names are global, so the bucket goes in the
+    # account regional namespace. No other account can take the name.
+    account_regional = var.platform_profile == "aws"
   }
+
+  # Logical name, used in descriptors, contracts and policies.
+  base_name = "${var.environment}-${var.domain}-${var.data_product}-dp"
+  # Physical name: <base>-<account>-<region>-an on AWS, <base> on LocalStack.
+  bucket_name = (
+    local.features.account_regional
+    ? "${local.base_name}-${local.account_id}-${local.region}-an"
+    : local.base_name
+  )
+  # Access point names are per account and Region (50 characters at most).
+  access_point_name = "${local.base_name}-curated"
 
   standard_tags = {
     "data-mesh:domain"       = var.domain
@@ -50,8 +63,10 @@ locals {
 }
 
 resource "aws_s3_bucket" "dp" {
-  bucket = local.bucket_name
-  tags   = local.standard_tags
+  bucket           = local.bucket_name
+  bucket_namespace = local.features.account_regional ? "account-regional" : null
+  force_destroy    = var.force_destroy
+  tags             = local.standard_tags
 }
 
 resource "aws_s3_bucket_versioning" "dp" {
@@ -116,7 +131,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "dp" {
 resource "aws_s3_access_point" "curated" {
   count  = local.features.access_points ? 1 : 0
   bucket = aws_s3_bucket.dp.id
-  name   = "${local.bucket_name}-curated"
+  name   = local.access_point_name
   policy = length(local.read_principals) > 0 ? data.aws_iam_policy_document.access_point.json : null
 
   public_access_block_configuration {
@@ -128,7 +143,16 @@ resource "aws_s3_access_point" "curated" {
 }
 
 locals {
-  access_point_arn = "arn:${local.partition}:s3:${local.region}:${local.account_id}:accesspoint/${local.bucket_name}-curated"
+  access_point_arn = "arn:${local.partition}:s3:${local.region}:${local.account_id}:accesspoint/${local.access_point_name}"
+
+  # Where readers (Athena, Glue tables) find curated data. With access points,
+  # the access point alias, so every read goes through the access point policy
+  # that subscriptions fill. Without them, the bucket itself.
+  read_root = (
+    local.features.access_points
+    ? "s3://${aws_s3_access_point.curated[0].alias}"
+    : "s3://${aws_s3_bucket.dp.bucket}"
+  )
 }
 
 data "aws_iam_policy_document" "access_point" {
@@ -271,7 +295,7 @@ resource "aws_glue_catalog_table" "model" {
     length(lookup(var.partition_keys, each.key, [])) == 0 ? {} : merge(
       {
         "projection.enabled"        = "true"
-        "storage.location.template" = "s3://${aws_s3_bucket.dp.bucket}/curated/${each.key}/${join("/", [for k in var.partition_keys[each.key] : "${k}=$${${k}}"])}"
+        "storage.location.template" = "${local.read_root}/curated/${each.key}/${join("/", [for k in var.partition_keys[each.key] : "${k}=$${${k}}"])}"
       },
       merge([
         for k in var.partition_keys[each.key] : {
@@ -294,7 +318,7 @@ resource "aws_glue_catalog_table" "model" {
   }
 
   storage_descriptor {
-    location      = "s3://${aws_s3_bucket.dp.bucket}/curated/${each.key}/"
+    location      = "${local.read_root}/curated/${each.key}/"
     input_format  = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat"
     output_format = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat"
 

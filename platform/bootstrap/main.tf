@@ -1,16 +1,22 @@
 # Bootstrap, applied once by the platform team.
 # - the S3 bucket that holds every other stack's Terraform state
 # - the base IAM roles: one producer role and one analyst role per domain
-# Its own state stays local: it is the chicken-and-egg stack.
+# Its own state stays local: it is the chicken-and-egg stack. The Makefile
+# keeps one state file per target (terraform.localstack.tfstate,
+# terraform.aws.tfstate) so LocalStack runs never touch the AWS state.
+# Back up terraform.aws.tfstate, or move it to S3 once the bucket exists
+# (see doc/07-aws.md).
 
 terraform {
   required_version = ">= 1.10"
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.0"
+      version = "~> 6.37"
     }
   }
+  # Path set by the Makefile: -backend-config=path=terraform.<target>.tfstate
+  backend "local" {}
 }
 
 variable "environment" {
@@ -35,8 +41,15 @@ variable "domains" {
   default     = ["sales", "logistics", "finance", "cross-domain-analytics"]
 }
 
+variable "aws_account_id" {
+  description = "Real AWS only: the only account this stack may change (the Makefile sets it from AWS_ACCOUNT_ID)."
+  type        = string
+  default     = null
+}
+
 provider "aws" {
   region                      = var.aws_region
+  allowed_account_ids         = var.aws_account_id == null ? null : [var.aws_account_id]
   s3_use_path_style           = var.aws_endpoint != null
   skip_credentials_validation = var.aws_endpoint != null
   skip_requesting_account_id  = var.aws_endpoint != null
@@ -56,17 +69,31 @@ provider "aws" {
   }
 }
 
+variable "force_destroy" {
+  description = "Teardown only: let terraform destroy empty the state bucket."
+  type        = bool
+  default     = false
+}
+
 data "aws_caller_identity" "current" {}
 data "aws_partition" "current" {}
+data "aws_region" "current" {}
 
 locals {
   account_id = data.aws_caller_identity.current.account_id
   partition  = data.aws_partition.current.partition
+  region     = data.aws_region.current.region
+  on_aws     = var.aws_endpoint == null
+
+  # Real AWS: account regional namespace, as for data product buckets.
+  bucket_suffix = local.on_aws ? "-${local.account_id}-${local.region}-an" : ""
 }
 
 # Terraform state
 resource "aws_s3_bucket" "tfstate" {
-  bucket = "${var.environment}-platform-tfstate"
+  bucket           = "${var.environment}-platform-tfstate${local.bucket_suffix}"
+  bucket_namespace = local.on_aws ? "account-regional" : null
+  force_destroy    = var.force_destroy
 }
 
 resource "aws_s3_bucket_versioning" "tfstate" {
@@ -119,8 +146,8 @@ data "aws_iam_policy_document" "producer" {
     sid     = "WriteOwnDataProducts"
     actions = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject", "s3:ListBucket"]
     resources = [
-      "arn:${local.partition}:s3:::${var.environment}-${each.key}-*-dp",
-      "arn:${local.partition}:s3:::${var.environment}-${each.key}-*-dp/*",
+      "arn:${local.partition}:s3:::${var.environment}-${each.key}-*-dp${local.bucket_suffix}",
+      "arn:${local.partition}:s3:::${var.environment}-${each.key}-*-dp${local.bucket_suffix}/*",
     ]
   }
 
@@ -170,9 +197,22 @@ data "aws_iam_policy_document" "analyst" {
     resources = ["arn:${local.partition}:s3:*:${local.account_id}:accesspoint/*"]
   }
 
+  # Athena writes query results with the caller's credentials.
+  statement {
+    sid = "WriteAthenaResults"
+    actions = [
+      "s3:GetBucketLocation", "s3:GetObject", "s3:ListBucket", "s3:PutObject",
+      "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts",
+    ]
+    resources = [
+      "arn:${local.partition}:s3:::${var.environment}-platform-athena-results${local.bucket_suffix}",
+      "arn:${local.partition}:s3:::${var.environment}-platform-athena-results${local.bucket_suffix}/*",
+    ]
+  }
+
   statement {
     sid       = "UseS3ManagedKms"
-    actions   = ["kms:Decrypt"]
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = ["*"]
     condition {
       test     = "StringLike"
@@ -191,6 +231,11 @@ resource "aws_iam_role_policy" "analyst" {
 
 output "tfstate_bucket" {
   value = aws_s3_bucket.tfstate.bucket
+}
+
+output "bucket_suffix" {
+  description = "Suffix of every bucket name on AWS (-<account>-<region>-an), empty on LocalStack."
+  value       = local.bucket_suffix
 }
 
 output "producer_roles" {

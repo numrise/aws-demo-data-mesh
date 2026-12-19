@@ -4,21 +4,24 @@
 Tables come from the Glue database data_mesh_<env>, filled by the
 data-product-bucket module. Results go to the platform's workgroup.
 
+On AWS, set DATA_MESH_ROLE=cross-domain-analytics-analyst (the Makefile does):
+the query then runs with the analyst role, and Athena reads each product
+through its access point, so only subscribed products can be read.
+
 Usage: run_athena.py athena_queries/free_shipping_impact.sql [env]
 """
 
-import os
 import sys
 import time
 from pathlib import Path
 
-import boto3
-
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "platform" / "sdk"))
+from datamesh_sdk import client  # noqa: E402
 
 
 def main(sql_file: str, env: str = "dev") -> None:
-    athena = boto3.client("athena", endpoint_url=os.environ.get("AWS_ENDPOINT_URL"))
+    athena = client("athena")
     qid = athena.start_query_execution(
         QueryString=(HERE / sql_file).read_text(),
         QueryExecutionContext={"Database": f"data_mesh_{env}"},

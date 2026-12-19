@@ -3,7 +3,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.0"
+      version = "~> 6.37"
     }
   }
   backend "s3" {
@@ -26,8 +26,15 @@ variable "aws_endpoint" {
   default = null
 }
 
+variable "aws_account_id" {
+  description = "Real AWS only: the only account this stack may change (the Makefile sets it from AWS_ACCOUNT_ID)."
+  type        = string
+  default     = null
+}
+
 provider "aws" {
   region                      = var.aws_region
+  allowed_account_ids         = var.aws_account_id == null ? null : [var.aws_account_id]
   s3_use_path_style           = var.aws_endpoint != null
   skip_credentials_validation = var.aws_endpoint != null
   skip_requesting_account_id  = var.aws_endpoint != null

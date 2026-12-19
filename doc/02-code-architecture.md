@@ -179,8 +179,11 @@ own state file.
 | Stack | State | Applied by | Order |
 |---|---|---|---|
 | `platform/bootstrap` | Local file (it creates the state bucket, so it cannot store its own state there) | Platform team, once | 1 |
-| `platform/catalog` | `s3://dev-platform-tfstate/platform/catalog/terraform.tfstate` | Platform team | 2 (skipped on LocalStack community) |
-| `domains/<domain>/terraform` | `s3://dev-platform-tfstate/domains/<domain>/terraform.tfstate` | Each domain | 3 |
+| `platform/catalog` | `s3://<state bucket>/platform/catalog/terraform.tfstate` | Platform team | 2 (skipped on LocalStack community) |
+| `domains/<domain>/terraform` | `s3://<state bucket>/domains/<domain>/terraform.tfstate` | Each domain | 3 |
+
+The state bucket is `dev-platform-tfstate` on LocalStack and
+`dev-platform-tfstate-<account>-<region>-an` on AWS.
 
 One state per domain means a domain's `apply` can never change another
 domain's resources. It also means domains deploy independently.
@@ -277,7 +280,13 @@ flowchart LR
 
 | Variable | Default | Effect |
 |---|---|---|
-| `TARGET` | `localstack` | `localstack` sets fake credentials and the endpoint `http://localhost:4566`; `aws` uses your real AWS credentials |
+| `TARGET` | `localstack` | `localstack` sets fake credentials and the endpoint `http://localhost:4566`; `aws` uses your real AWS credentials (see [Running on AWS](07-aws.md)) |
+| `AWS_ACCOUNT_ID` | – | `TARGET=aws` only, required: the only account Terraform may change (`allowed_account_ids`) |
+| `AWS_REGION` | `us-east-1` on LocalStack | Region of every stack and of the S3 backend; required with `TARGET=aws` |
+| `AWS_PROFILE` | – | `TARGET=aws`: which credentials boto3 and Terraform use |
+| `AUTO_APPROVE` | empty | `TARGET=aws`: set to `1` to skip Terraform's confirmation prompts |
+| `DATA_MESH_ROLE` | – | IAM role the SDK assumes; set by the Makefile per job and query on AWS |
+| `DATA_MESH_PLATFORM_PROFILE` | from `PLATFORM_PROFILE` | Tells the SDK whether bucket names carry the account regional suffix |
 | `ENV` | `dev` | Environment prefix of bucket names and catalog database |
 | `PLATFORM_PROFILE` | `localstack` (or `aws` when `TARGET=aws`) | Which AWS features the module uses (see [The platform](03-platform.md#platform-profiles)) |
 | `AWS_ENDPOINT_URL` | `http://localhost:4566` on LocalStack | Read by boto3 and passed to Terraform as `TF_VAR_aws_endpoint` |

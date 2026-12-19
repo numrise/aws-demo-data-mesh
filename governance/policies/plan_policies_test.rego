@@ -119,3 +119,20 @@ test_deleted_buckets_ignored if {
 	deleting := json.patch(rogue, [{"op": "replace", "path": "/resource_changes/0/change/actions", "value": ["delete"]}])
 	count(naming.deny) == 0 with input as deleting
 }
+
+# On real AWS the module adds the account regional namespace suffix.
+test_naming_accepts_account_regional_suffix if {
+	aws_plan := json.patch(compliant, [{
+		"op": "replace", "path": "/resource_changes/0/change/after/bucket",
+		"value": "dev-sales-orders-dp-111122223333-eu-west-1-an",
+	}])
+	count(naming.deny) == 0 with input as aws_plan
+}
+
+test_naming_rejects_a_foreign_suffix if {
+	bad := json.patch(compliant, [{
+		"op": "replace", "path": "/resource_changes/0/change/after/bucket",
+		"value": "dev-sales-orders-dp-copy",
+	}])
+	count(naming.deny) == 1 with input as bad
+}

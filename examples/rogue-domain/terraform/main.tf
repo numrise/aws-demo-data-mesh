@@ -3,9 +3,14 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.0"
+      version = "~> 6.37"
     }
   }
+}
+
+variable "aws_region" {
+  type    = string
+  default = "us-east-1"
 }
 
 variable "aws_endpoint" {
@@ -14,7 +19,7 @@ variable "aws_endpoint" {
 }
 
 provider "aws" {
-  region                      = "us-east-1"
+  region                      = var.aws_region
   s3_use_path_style           = var.aws_endpoint != null
   skip_credentials_validation = var.aws_endpoint != null
   skip_requesting_account_id  = var.aws_endpoint != null

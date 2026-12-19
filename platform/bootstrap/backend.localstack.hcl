@@ -1,8 +1,7 @@
 # Partial S3 backend configuration for LocalStack.
-# Each stack sets its own `key`; the Makefile passes this file to
-# `terraform init -backend-config=...`.
-bucket                      = "dev-platform-tfstate"
-region                      = "us-east-1"
+# Each stack sets its own `key`. The Makefile passes this file to
+# `terraform init -backend-config=...`, plus the bucket (bootstrap output
+# `tfstate_bucket`) and the region.
 use_lockfile                = true
 use_path_style              = true
 skip_credentials_validation = true

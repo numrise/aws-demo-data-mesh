@@ -10,15 +10,9 @@ principles become versioned code:
 | **Self-serve data platform** | The platform team ships a Terraform module, [`data-product-bucket`](platform/modules/data-product-bucket), and a Python SDK, [`datamesh_sdk`](platform/sdk/datamesh_sdk). A domain gets a compliant output port in about ten lines. |
 | **Federated governance** | Rules are Rego policies and a JSON Schema under [`governance/`](governance), checked in CI on every pull request from every domain. |
 
-S3 stores the data products' output ports. It is not a central data lake.
+S3 stores the data products' output ports.
+It is not a central data lake.
 The Glue Data Catalog, S3 Access Points and IAM complete the setup.
-
-## Documentation
-
-Detailed documentation with diagrams is in [`doc/`](doc/README.md):
-[concepts](doc/01-concepts.md), [code architecture](doc/02-code-architecture.md),
-[the platform](doc/03-platform.md), [the data lake](doc/04-data-lake.md),
-[governance](doc/05-governance.md) and the [end-to-end flow](doc/06-end-to-end.md).
 
 ## Repository layout
 
@@ -57,8 +51,8 @@ team changes only `platform/`, the governance guild only `governance/`.
 
 ## Prerequisites
 
-- Docker
-- Terraform ≥ 1.10
+- Docker (LocalStack only)
+- Terraform ≥ 1.10 (the stacks pin the AWS provider to ≥ 6.37)
 - [Conftest](https://www.conftest.dev/install/) ≥ 0.56
 - Python ≥ 3.10
 
@@ -68,6 +62,26 @@ make help      # lists every target
 ```
 
 ## Run it
+
+The same code deploys to a local AWS emulator or to a real AWS account.
+
+### On a real AWS account
+
+```bash
+aws sso login --profile sandbox     # or any credential source boto3 and Terraform accept
+export TARGET=aws AWS_PROFILE=sandbox AWS_ACCOUNT_ID=111122223333 AWS_REGION=eu-west-1
+make check          # which account and Region will be changed
+make demo           # bootstrap → governance → deploy → publish → query (Terraform asks before each apply)
+make destroy        # remove every resource and bucket of the demo
+```
+
+On AWS, buckets are created in the S3 account regional namespace
+(`dev-sales-orders-dp-<account>-<region>-an`), jobs run with their domain's
+producer role, and Athena reads each product through its access point, so
+only subscribed roles can query it. Prerequisites, costs, state handling and
+troubleshooting: [doc/07-aws.md](doc/07-aws.md).
+
+### Locally, on LocalStack
 
 ```bash
 make demo           # LocalStack → bootstrap → governance → deploy → publish → query
@@ -86,14 +100,11 @@ module adapts through `PLATFORM_PROFILE`:
 | | `localstack` (default) | `localstack-pro` | `aws` |
 |---|---|---|---|
 | Buckets, encryption, tags, lifecycle, policies | ✓ | ✓ | ✓ |
+| Bucket names | logical | logical | account regional namespace |
 | Consumer grants | bucket policy on `curated/*` | access point | access point |
 | Glue tables + Athena | – (DuckDB reads the ports instead) | ✓ | ✓ |
-| Command | `make demo` | `LOCALSTACK_AUTH_TOKEN=… make demo PLATFORM_PROFILE=localstack-pro` | `make demo TARGET=aws` |
-
-For a real account, set your AWS credentials, change `bucket` and `region` in
-[`platform/bootstrap/backend.aws.hcl`](platform/bootstrap/backend.aws.hcl), then run
-`make bootstrap catalog deploy-domains demo-data query TARGET=aws`.
-Bucket names are global: change the `-dp` names if they are taken.
+| IAM roles enforced | – | – | ✓ (jobs and queries assume them) |
+| Command | `make demo` | `LOCALSTACK_AUTH_TOKEN=… make demo PLATFORM_PROFILE=localstack-pro` | `make demo TARGET=aws AWS_ACCOUNT_ID=… AWS_REGION=…` |
 
 ## Demo script
 

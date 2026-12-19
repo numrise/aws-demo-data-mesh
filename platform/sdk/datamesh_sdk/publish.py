@@ -10,7 +10,7 @@ import pyarrow.parquet as pq
 
 from .contract import arrow_schema, to_arrow, validate
 from .product import DataProduct
-from .s3 import s3_client, split_s3_uri
+from .s3 import resolve_s3_uri, s3_client
 
 
 def publish(df: pd.DataFrame, domain_dir: str | Path, port: str) -> list[str]:
@@ -24,7 +24,7 @@ def publish(df: pd.DataFrame, domain_dir: str | Path, port: str) -> list[str]:
     validate(df, p.model, p.contract["id"])
 
     schema = arrow_schema(p.model, exclude=p.partition_by)
-    bucket, prefix = split_s3_uri(p.location)
+    bucket, prefix = resolve_s3_uri(p.location)
     s3 = s3_client()
 
     groups = df.groupby(p.partition_by, sort=True) if p.partition_by else [((), df)]

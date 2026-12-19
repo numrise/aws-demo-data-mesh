@@ -31,8 +31,20 @@ variables {
 run "bucket_follows_naming_convention" {
   command = plan
   assert {
-    condition     = aws_s3_bucket.dp.bucket == "dev-demo-widgets-dp"
-    error_message = "Bucket name must be <env>-<domain>-<product>-dp."
+    condition     = aws_s3_bucket.dp.bucket == "dev-demo-widgets-dp-111122223333-eu-west-1-an"
+    error_message = "On AWS the bucket name must be <env>-<domain>-<product>-dp-<account>-<region>-an."
+  }
+  assert {
+    condition     = aws_s3_bucket.dp.bucket_namespace == "account-regional"
+    error_message = "On AWS the bucket must be created in the account regional namespace."
+  }
+  assert {
+    condition     = output.logical_bucket_name == "dev-demo-widgets-dp"
+    error_message = "The logical name must stay <env>-<domain>-<product>-dp."
+  }
+  assert {
+    condition     = aws_s3_bucket.dp.force_destroy == false
+    error_message = "force_destroy must be off by default."
   }
 }
 
@@ -87,6 +99,10 @@ run "localstack_profile_drops_pro_features" {
   assert {
     condition     = length(aws_s3_access_point.curated) == 0 && length(aws_glue_catalog_table.model) == 0
     error_message = "The localstack profile must not create access points or Glue tables."
+  }
+  assert {
+    condition     = aws_s3_bucket.dp.bucket == "dev-demo-widgets-dp"
+    error_message = "On LocalStack the bucket keeps its logical name, in the global namespace."
   }
 }
 

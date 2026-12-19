@@ -10,6 +10,7 @@ module "orders_dp" {
   partition_keys = { orders = ["order_date"] }
 
   platform_profile = var.platform_profile
+  force_destroy    = var.force_destroy
 }
 
 output "orders" {

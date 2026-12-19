@@ -81,6 +81,9 @@ The three buckets of the demo:
 | `dev-logistics-shipments-dp` | logistics | `shipments-curated` | `curated/shipments/` | `ship_date` | `internal` |
 | `dev-finance-revenue-dp` | finance | `revenue-curated` | `curated/daily_revenue/` | `revenue_date` | `confidential` |
 
+On a real AWS account each name gets the account regional namespace suffix
+`-<account>-<region>-an` (see [Running on AWS](07-aws.md#bucket-names-the-account-regional-namespace)).
+
 Platform buckets (`dev-platform-tfstate`, `dev-platform-athena-results`) are
 not part of the lake: they do not end in `-dp` and hold no data products.
 

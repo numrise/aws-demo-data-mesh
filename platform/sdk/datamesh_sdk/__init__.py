@@ -10,13 +10,15 @@ from .catalog import catalog, read_table
 from .contract import ContractViolation, arrow_schema, validate
 from .product import DataProduct
 from .publish import publish
-from .s3 import s3_client
+from .s3 import client, physical_bucket, s3_client
 
 __all__ = [
     "ContractViolation",
     "DataProduct",
     "arrow_schema",
     "catalog",
+    "client",
+    "physical_bucket",
     "publish",
     "read_table",
     "s3_client",

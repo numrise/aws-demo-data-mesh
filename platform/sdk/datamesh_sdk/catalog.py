@@ -16,7 +16,7 @@ import pyarrow.parquet as pq
 
 from .contract import arrow_type
 from .product import OutputPort, all_products
-from .s3 import s3_client, split_s3_uri
+from .s3 import resolve_s3_uri, s3_client
 
 
 @dataclass
@@ -48,7 +48,7 @@ def read_table(name: str) -> pd.DataFrame:
     """Read every Parquet file of a catalog table, partition columns included."""
     table = catalog()[name]
     port = table.port
-    bucket, prefix = split_s3_uri(port.location)
+    bucket, prefix = resolve_s3_uri(port.location)
     s3 = s3_client()
 
     frames = []

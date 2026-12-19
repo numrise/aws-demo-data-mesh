@@ -10,6 +10,7 @@ module "shipments_dp" {
   partition_keys = { shipments = ["ship_date"] }
 
   platform_profile = var.platform_profile
+  force_destroy    = var.force_destroy
 }
 
 output "shipments" {

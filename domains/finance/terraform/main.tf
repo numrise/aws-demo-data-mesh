@@ -10,6 +10,7 @@ module "revenue_dp" {
   partition_keys = { daily_revenue = ["revenue_date"] }
 
   platform_profile = var.platform_profile
+  force_destroy    = var.force_destroy
 }
 
 output "revenue" {

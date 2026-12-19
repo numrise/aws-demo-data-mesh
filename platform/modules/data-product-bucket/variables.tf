@@ -75,3 +75,9 @@ variable "repo_root" {
   type        = string
   default     = null
 }
+
+variable "force_destroy" {
+  description = "Let terraform destroy delete the bucket with its objects and versions. Keep false; `make destroy` sets it only for teardown."
+  type        = bool
+  default     = false
+}

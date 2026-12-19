@@ -26,11 +26,16 @@ File: [`platform/bootstrap/main.tf`](../platform/bootstrap/main.tf).
 
 The bootstrap creates what every other stack needs before it can run. It
 keeps its own state in a local file, because it creates the bucket that
-everyone else stores state in (the "chicken and egg" problem).
+everyone else stores state in (the "chicken and egg" problem). The Makefile
+keeps one file per target, `terraform.localstack.tfstate` and
+`terraform.aws.tfstate`, so a LocalStack run never touches the state of real
+resources (see [Running on AWS](07-aws.md#terraform-state)).
 
 ### The Terraform state bucket
 
-`dev-platform-tfstate`: versioned, KMS-encrypted, public access blocked.
+`dev-platform-tfstate` (on AWS `dev-platform-tfstate-<account>-<region>-an`,
+in the account regional namespace): versioned, KMS-encrypted, public access
+blocked.
 Every other stack stores its state there, under its own key (see
 [Code architecture](02-code-architecture.md#terraform-stacks-and-their-state)).
 
@@ -43,8 +48,11 @@ For each team in `var.domains` (`sales`, `logistics`, `finance`,
 
 | Role | Used by | Can write | Can read |
 |---|---|---|---|
-| `<domain>-data-producer` | The domain's jobs | Its own domain's buckets (`dev-<domain>-*-dp`) only | Its own buckets, plus products it subscribed to |
-| `<domain>-analyst` | People and notebooks | Nothing | Catalog and Athena; data of products it subscribed to |
+| `<domain>-data-producer` | The domain's jobs | Its own domain's buckets (`dev-<domain>-*-dp`, on AWS with the `-<account>-<region>-an` suffix) only | Its own buckets, plus products it subscribed to |
+| `<domain>-analyst` | People and notebooks | Athena query results only | Catalog and Athena; data of products it subscribed to, through their access points |
+
+On AWS the SDK assumes these roles: jobs run with `DATA_MESH_ROLE=<domain>-data-producer`
+and queries with `DATA_MESH_ROLE=<team>-analyst` (the Makefile sets them).
 
 The IAM policies are **one half** of access. The other half is on the
 producer's side: the access point policy (or bucket policy) only lets in the
@@ -57,8 +65,10 @@ to an SSO permission set or a CI identity.
 ### Backend configuration files
 
 `backend.localstack.hcl` and `backend.aws.hcl` hold the shared part of the S3
-backend settings: bucket, region, locking and, for LocalStack, the endpoint.
-The Makefile picks one from `TARGET`.
+backend settings: locking, encryption and, for LocalStack, the endpoint. The
+Makefile picks one from `TARGET` and adds the state bucket name and the
+Region (`-backend-config=bucket=… -backend-config=region=…`), so the same
+files work for any account and Region.
 
 ---
 
@@ -148,7 +158,7 @@ For `domain = "sales"` and `data_product = "orders"`:
 | `aws_s3_bucket_ownership_controls` | `BucketOwnerEnforced` | ACLs disabled: access is only through policies |
 | `aws_s3_bucket_lifecycle_configuration` | `raw/` expires after 30 days; noncurrent versions after 90 days | Staging data does not pile up; versioning does not grow forever |
 | `aws_s3_bucket_policy` | Deny any request without TLS, then delegation or grants (see below) | Encryption in transit; access control |
-| `aws_s3_access_point` | `<bucket>-curated`, public access blocked | One entry point per output port, with its own policy |
+| `aws_s3_access_point` | `<logical bucket name>-curated`, public access blocked | One entry point per output port, with its own policy |
 | `aws_glue_catalog_table` | One per contract model | Makes the port queryable by name in Athena |
 
 ### How access works
@@ -168,6 +178,10 @@ With access points (`aws`, `localstack-pro`):
 
 The bucket stays simple and stable. Each output port has its own access
 rules, which can change without touching the bucket.
+
+The Glue tables point at the **access point alias** (`s3://<alias>/curated/<model>/`),
+not at the bucket. Athena reads with the caller's credentials, so a query
+by a role that did not subscribe is refused by the access point policy.
 
 Without access points (`localstack`), the module puts the same grant
 (`s3:GetObject` on `curated/*` for subscribed roles) directly in the bucket
@@ -390,10 +404,16 @@ In the module this is a single local:
 
 ```hcl
 features = {
-  access_points = var.platform_profile != "localstack"
-  catalog       = var.platform_profile != "localstack"
+  access_points    = var.platform_profile != "localstack"
+  catalog          = var.platform_profile != "localstack"
+  account_regional = var.platform_profile == "aws"
 }
 ```
+
+`account_regional` is only for real AWS, where bucket names are global: the
+bucket is created with `bucket_namespace = "account-regional"` and named
+`<env>-<domain>-<product>-dp-<account>-<region>-an`. LocalStack keeps the
+logical name.
 
 Each optional resource uses `count` or `for_each` on these flags.
 

@@ -9,9 +9,11 @@ Owned by the governance guild. Checked in CI by
 | Domain | lowercase letters | `sales` |
 | Data product | lowercase letters and hyphens | `orders` |
 | Data product bucket | `<env>-<domain>-<product>-dp`, where `env` is `dev` or `prod` | `dev-sales-orders-dp` |
-| Platform bucket (not a data product) | `<env>-platform-<purpose>` | `dev-platform-tfstate` |
+| Data product bucket on AWS | the same, plus the account regional namespace suffix `-<account>-<region>-an` | `dev-sales-orders-dp-111122223333-eu-west-1-an` |
+| Platform bucket (not a data product) | `<env>-platform-<purpose>` (plus the suffix on AWS) | `dev-platform-tfstate` |
+| Output port access point | `<env>-<domain>-<product>-dp-curated` | `dev-sales-orders-dp-curated` |
 | Output port | `<product>-<zone>` | `orders-curated` |
-| Output port location | `s3://<bucket>/curated/<model>/` | `s3://dev-sales-orders-dp/curated/orders/` |
+| Output port location | `s3://<bucket>/curated/<model>/`, with the logical bucket name | `s3://dev-sales-orders-dp/curated/orders/` |
 | Contract file | `contracts/<product>-v<major>.yaml` | `contracts/orders-v1.yaml` |
 | Contract id | `<domain>-<product>-v<major>` | `sales-orders-v1` |
 | Catalog database | `data_mesh_<env>` | `data_mesh_dev` |

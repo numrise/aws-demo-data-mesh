@@ -14,7 +14,7 @@ S3 output port that meets the [security baseline](../../../governance/standards/
 | Public access | Blocked at all four levels, ACLs off (`BucketOwnerEnforced`) |
 | TLS | The bucket policy refuses plain HTTP |
 | Lifecycle | `raw/` expires after 30 days; `curated/` is kept |
-| Output port | One S3 access point `<bucket>-curated`, readable only by subscribed consumers |
+| Output port | One S3 access point `<logical bucket name>-curated`, readable only by subscribed consumers; Glue tables point at its alias |
 | Catalog | One Glue table `<domain>_<model>` per contract model, with date partition projection |
 
 None of these can be switched off from the module's inputs: that is on purpose.
